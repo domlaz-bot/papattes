@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Les Papattes - Compteur de Points</title>
+    <!-- Google Fonts pour un style ludique -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Fredoka', 'sans-serif'],
+                    },
+                    colors: {
+                        zebre: '#3b82f6',    // Bleu
+                        elephant: '#6b7280', // Gris
+                        gazelle: '#22c55e',  // Vert
+                        lion: '#f97316'      // Orange
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom styles for playful boardgame feel */
+        body { 
+            background: linear-gradient(180deg, #bae6fd 0%, #fef9c3 40%, #fde047 100%);
+            background-attachment: fixed;
+        }
+        
+        /* Boutons effet palet 3D */
+        .btn-3d {
+            border-bottom-width: 4px;
+            transition: all 0.1s ease;
+        }
+        .btn-3d:active {
+            border-bottom-width: 0px;
+            transform: translateY(4px);
+        }
+
+        /* Cartes de jeu (style savane/rivière) */
+        .game-card {
+            background-color: rgba(255, 255, 255, 0.95);
+            border: 4px solid white;
+            box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(4px);
+        }
+
+        /* Style des "Papattes" (radios) */
+        .paw-label { 
+            transition: all 0.15s ease-in-out; 
+            border-bottom-width: 4px;
+            border-color: #e5e7eb;
+        }
+        .paw-radio:checked + label {
+            background-color: var(--active-color);
+            color: white;
+            transform: translateY(4px) scale(1.05);
+            border-bottom-width: 0px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+        }
+        
+        .view-section { display: none; opacity: 0; transition: opacity 0.3s ease; }
+        .view-section.active { display: block; opacity: 1; }
+        
+        /* Toast animation */
+        @keyframes slideInUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+        .toast-enter { animation: slideInUp 0.3s ease-out forwards; }
+        .toast-exit { animation: fadeOut 0.3s ease-out forwards; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen pb-12 font-sans">
+
+    <!-- Header (Ciel) -->
+    <header class="bg-[#7dd3fc] shadow-[0_4px_0_0_rgba(2,132,199,0.2)] p-4 sticky top-0 z-20 mb-8 rounded-b-3xl mx-2 border-b-4 border-sky-400">
+        <div class="max-w-md mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="bg-white p-2 rounded-full shadow-sm">
+                    <svg class="w-6 h-6 text-orange-500" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2C9.5 2 7.5 4 7.5 6.5C7.5 7.6 8 8.7 8.8 9.4C7.2 10.3 6 12 6 14C6 16.8 8.2 19 11 19V22H13V19C15.8 19 18 16.8 18 14C18 12 16.8 10.3 15.2 9.4C16 8.7 16.5 7.6 16.5 6.5C16.5 4 14.5 2 12 2ZM8.5 4.5C9.3 4.5 10 5.2 10 6C10 6.8 9.3 7.5 8.5 7.5C7.7 7.5 7 6.8 7 6C7 5.2 7.7 4.5 8.5 4.5ZM15.5 4.5C16.3 4.5 17 5.2 17 6C17 6.8 16.3 7.5 15.5 7.5C14.7 7.5 14 6.8 14 6C14 5.2 14.7 4.5 15.5 4.5ZM5.5 7C6.3 7 7 7.7 7 8.5C7 9.3 6.3 10 5.5 10C4.7 10 4 9.3 4 8.5C4 7.7 4.7 7 5.5 7ZM18.5 7C19.3 7 20 7.7 20 8.5C20 9.3 19.3 10 18.5 10C17.7 10 17 9.3 17 8.5C17 7.7 17.7 7 18.5 7Z"/>
+                    </svg>
+                </div>
+                <h1 class="text-2xl font-bold text-sky-900 drop-shadow-sm">Les Papattes</h1>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btn-show-stats" class="btn-3d text-sm text-sky-800 font-bold px-3 py-2 rounded-xl border-sky-300 bg-sky-100 hover:bg-sky-200">
+                    📊 Stats
+                </button>
+                <button id="btn-reset" class="hidden btn-3d text-sm text-red-600 font-bold px-3 py-2 rounded-xl border-red-300 bg-red-100 hover:bg-red-200">
+                    Quitter
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto px-4">
+        
+        <!-- ==================== SETUP VIEW ==================== -->
+        <section id="setup-view" class="view-section active space-y-6">
+            <div class="game-card p-6 rounded-3xl">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-2xl">🌴</span>
+                    <h2 class="text-xl font-bold text-gray-800">La Savane</h2>
+                </div>
+                <p class="text-sm text-gray-600 mb-6 font-medium">Sélectionnez les équipes (jusqu'à 2 joueurs par animal) !</p>
+                
+                <form id="setup-form" class="space-y-4">
+                    <!-- Zèbre -->
+                    <label class="flex items-start p-3 border-2 border-blue-100 rounded-2xl bg-blue-50 hover:bg-blue-100 cursor-pointer transition shadow-sm">
+                        <input type="checkbox" name="animal" value="zebre" class="w-6 h-6 mt-1 text-zebre rounded-lg border-blue-300 focus:ring-zebre">
+                        <div class="ml-3 flex-1 flex flex-col gap-1">
+                            <span class="font-bold text-zebre flex items-center gap-2 text-lg">
+                                🦓 Équipe Zèbre
+                            </span>
+                            <div class="flex gap-2">
+                                <input type="text" id="name-zebre-1" placeholder="J1 (ex: Lou)" class="text-sm border-b-2 border-blue-200 focus:border-zebre focus:ring-0 px-2 py-1 w-full bg-white/50 rounded outline-none disabled:opacity-50 font-bold text-blue-900" disabled>
+                                <input type="text" id="name-zebre-2" placeholder="J2 (opt.)" class="text-sm border-b-2 border-blue-200 focus:border-zebre focus:ring-0 px-2 py-1 w-full bg-white/50 rounded outline-none disabled:opacity-50 font-bold text-blue-900" disabled>
+                            </div>
+                        </div>
+                    </label>
+
+                    <!-- Eléphant -->
+                    <label class="flex items-start p-3 border-2 border-gray-200 rounded-2xl bg-gray-50 hover:bg-gray-100 cursor-pointer transition shadow-sm">
+                        <input type="checkbox" name="animal" value="elephant" class="w-6 h-6 mt-1 text-elephant rounded-lg border-gray-300 focus:ring-elephant">
+                        <div class="ml-3 flex-1 flex flex-col gap-1">
+                            <span class="font-bold text-elephant flex items-center gap-2 text-lg">
+                                🐘 Équipe Eléphant
+                            </span>
+                            <div class="flex gap-2">
+                                <input type="text" id="name-elephant-1" placeholder="J1 (ex: Tod)" class="text-sm border-b-2 border-gray-200 focus:border-elephant focus:ring-0 px-2 py-1 w-full bg-white/50 rounded outline-none disabled:opacity-50 font-bold text-gray-800" disabled>
+                                <input type="text" id="name-elephant-2" placeholder="J2 (opt.)" class="text-sm border-b-2 border-gray-200 focus:border-elephant focus:ring-0 px-2 py-1 w-full bg-white/50 rounded outline-none disabled:opacity-50 font-bold text-gray-800" disabled>
+                            </div>
+                        </div>
+                    </label>
+
+                    <!-- Gazelle -->
+                    <label class="flex items-start p-3 border-2 border-green-200 rounded-2xl bg-green-50 hover:bg-green-100 cursor-pointer transition shadow-sm">
+                        <input type="checkbox" name="animal" value="gazelle" class="w-6 h-6 mt-1 text-gazelle rounded-lg border-green-300 focus:ring-gazelle">
+                        <div class="ml-3 flex-1 flex flex-col gap-1">
+                            <span class="font-bold text-gazelle flex items-center gap-2 text-lg">
+                                🦌 Équipe Gazelle
+                            </span>
+                            <div class="flex gap-2">
+                                <input type="text" id="name-gazelle-1" placeholder="J1 (ex: Zoé)" class="text-sm border-b-2 border-green-200 focus:border-gazelle focus:ring-0 px-2 py-1 w-full bg-white/50 rounded outline-none disabled:opacity-50 font-bold text-green-900" disabled>
+                                <input type="text" id="name-gazelle-2" placeholder="J2 (opt.)" class="text-sm border-b-2 border-green-200 focus:border-gazelle focus:ring-0 px-2 py-1 w-full bg-white/50 rounded outline-none disabled:opacity-50 font-bold text-green-900" disabled>
+                            </div>
+                        </div>
+                    </label>
+
+                    <!-- Lion -->
+                    <label class="flex items-start p-3 border-2 border-orange-200 rounded-2xl bg-orange-50 hover:bg-orange-100 cursor-pointer transition shadow-sm">
+                        <input type="checkbox" name="animal" value="lion" class="w-6 h-6 mt-1 text-lion rounded-lg border-orange-300 focus:ring-lion">
+                        <div class="ml-3 flex-1 flex flex-col gap-1">
+                            <span class="font-bold text-lion flex items-center gap-2 text-lg">
+                                🦁 Équipe Lion
+                            </span>
+                            <div class="flex gap-2">
+                                <input type="text" id="name-lion-1" placeholder="J1 (ex: Georges)" class="text-sm border-b-2 border-orange-200 focus:border-lion focus:ring-0 px-2 py-1 w-full bg-white/50 rounded outline-none disabled:opacity-50 font-bold text-orange-900" disabled>
+                                <input type="text" id="name-lion-2" placeholder="J2 (opt.)" class="text-sm border-b-2 border-orange-200 focus:border-lion focus:ring-0 px-2 py-1 w-full bg-white/50 rounded outline-none disabled:opacity-50 font-bold text-orange-900" disabled>
+                            </div>
+                        </div>
+                    </label>
+
+                    <button type="submit" class="btn-3d w-full mt-6 bg-green-500 border-green-700 text-white font-black text-lg py-4 px-4 rounded-2xl transition flex justify-center items-center gap-2">
+                        🏁 Lancer la partie !
+                    </button>
+                    <button type="button" id="btn-resume-game" class="btn-3d w-full hidden mt-3 bg-amber-400 border-amber-600 text-amber-900 font-black text-lg py-4 px-4 rounded-2xl transition flex justify-center items-center gap-2">
+                        ▶️ Reprendre la partie
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ==================== GAME VIEW ==================== -->
+        <section id="game-view" class="view-section space-y-6 pb-20">
+            
+            <!-- Classement en cours -->
+            <div class="game-card p-5 rounded-3xl">
+                <div class="flex justify-between items-end mb-4 border-b-2 border-gray-100 pb-2">
+                    <h2 class="font-black text-gray-800 text-xl">🏆 Scores</h2>
+                    <span class="text-sm text-amber-800 font-bold bg-amber-100 px-3 py-1 rounded-xl border-2 border-amber-200">Objectif: 25 pts</span>
+                </div>
+                <div id="scoreboard" class="space-y-4 mt-2">
+                    <!-- Généré dynamiquement -->
+                </div>
+            </div>
+
+            <!-- Formulaire de la manche -->
+            <form id="round-form" class="space-y-6">
+                <div class="flex items-center justify-center bg-white/80 py-2 rounded-2xl border-2 border-white shadow-sm backdrop-blur-sm">
+                    <h2 class="text-2xl font-black text-amber-900" id="round-title">Manche 1</h2>
+                </div>
+
+                <!-- 1. Papattes Restantes -->
+                <div class="game-card p-5 rounded-3xl">
+                    <div class="mb-4 flex items-start gap-3">
+                        <div class="bg-amber-100 border-2 border-amber-300 text-amber-800 font-black text-xl w-10 h-10 flex items-center justify-center rounded-xl shrink-0">1</div>
+                        <div>
+                            <h3 class="font-black text-gray-800 text-lg leading-tight mb-1">Papattes saines et sauves</h3>
+                            <p class="text-sm text-gray-600 font-medium">1 point par papatte n'ayant pas été éliminée 🍌.</p>
+                        </div>
+                    </div>
+                    <div id="paw-inputs-container" class="space-y-4">
+                        <!-- Généré dynamiquement -->
+                    </div>
+                </div>
+
+                <!-- 2. Proximité Rivière -->
+                <div class="game-card p-5 rounded-3xl border-blue-200">
+                    <div class="mb-4 flex items-start gap-3">
+                        <div class="bg-blue-100 border-2 border-blue-300 text-blue-800 font-black text-xl w-10 h-10 flex items-center justify-center rounded-xl shrink-0">2</div>
+                        <div>
+                            <h3 class="font-black text-gray-800 text-lg leading-tight mb-1">Crocos et Rivière 🐊</h3>
+                            <p class="text-sm text-gray-600 font-medium">Les animaux les plus proches de l'eau.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-14 h-14 rounded-2xl bg-yellow-100 border-2 border-yellow-300 flex flex-col items-center justify-center font-black text-yellow-600 shadow-sm shrink-0">1er<span class="text-xs bg-yellow-500 text-white px-2 rounded-full mt-0.5">+3</span></div>
+                            <select id="river-1" class="river-select flex-1 bg-white border-2 border-blue-100 text-gray-900 font-bold rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 block p-3 outline-none shadow-sm transition">
+                                <option value="">-- Aucun --</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-14 h-14 rounded-2xl bg-gray-100 border-2 border-gray-300 flex flex-col items-center justify-center font-black text-gray-500 shadow-sm shrink-0">2e<span class="text-xs bg-gray-400 text-white px-2 rounded-full mt-0.5">+2</span></div>
+                            <select id="river-2" class="river-select flex-1 bg-white border-2 border-blue-100 text-gray-900 font-bold rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 block p-3 outline-none shadow-sm transition">
+                                <option value="">-- Aucun --</option>
+                            </select>
+                        </div>
+                        <div id="river-3-container" class="flex items-center gap-3">
+                            <div class="w-14 h-14 rounded-2xl bg-orange-100 border-2 border-orange-300 flex flex-col items-center justify-center font-black text-orange-600 shadow-sm shrink-0">3e<span class="text-xs bg-orange-500 text-white px-2 rounded-full mt-0.5">+1</span></div>
+                            <select id="river-3" class="river-select flex-1 bg-white border-2 border-blue-100 text-gray-900 font-bold rounded-2xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 block p-3 outline-none shadow-sm transition">
+                                <option value="">-- Aucun --</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Bonus Distance -->
+                <div class="game-card p-5 rounded-3xl border-purple-200">
+                    <div class="mb-4 flex items-start gap-3">
+                        <div class="bg-purple-100 border-2 border-purple-300 text-purple-800 font-black text-xl w-10 h-10 flex items-center justify-center rounded-xl shrink-0">3</div>
+                        <div>
+                            <h3 class="font-black text-gray-800 text-lg leading-tight mb-1">Grand Écart 🐾</h3>
+                            <p class="text-sm text-gray-600 font-medium">La plus courte distance entre la patte la plus proche et la seconde.</p>
+                        </div>
+                    </div>
+                    <select id="distance-bonus" class="distance-select w-full bg-white border-2 border-purple-100 text-gray-900 font-bold rounded-2xl focus:ring-4 focus:ring-purple-100 focus:border-purple-400 block p-3 outline-none shadow-sm transition">
+                        <option value="">-- Aucun joueur --</option>
+                    </select>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="sticky bottom-6 z-10 pt-4">
+                    <button type="button" id="btn-submit-round" class="btn-3d w-full bg-amber-500 border-amber-700 text-white font-black text-xl py-4 px-4 rounded-3xl transition flex justify-center items-center gap-2">
+                        ✓ Valider la Manche
+                    </button>
+                </div>
+            </form>
+        </section>
+
+    </main>
+
+    <!-- Modal Victoire -->
+    <div id="victory-modal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl transform scale-95 transition-transform duration-300" id="victory-card">
+            <div class="text-6xl mb-4">🏆</div>
+            <h2 id="victory-title" class="text-2xl font-black text-gray-800 mb-2">Fin de la partie !</h2>
+            <div id="victory-content" class="text-gray-600 mb-8 space-y-2">
+                <!-- Contenu dynamique (Vainqueur ou Egalité) -->
+            </div>
+            <button id="btn-new-game" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-4 rounded-xl shadow transition">
+                Rejouer une partie
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Statistiques -->
+    <div id="stats-modal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl transform scale-95 transition-transform duration-300 flex flex-col max-h-[90vh]" id="stats-card">
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+                <h2 class="text-2xl font-black text-gray-800">📊 Statistiques</h2>
+                <button id="btn-close-stats" class="text-gray-400 hover:text-gray-800 focus:outline-none transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="overflow-y-auto flex-1 pr-1 space-y-4" id="stats-content">
+                <!-- Dynamique -->
+            </div>
+            <div class="mt-4 pt-4 border-t border-gray-100">
+                 <button id="btn-reset-stats" class="w-full bg-red-50 hover:bg-red-100 text-red-600 font-bold py-3 px-4 rounded-xl transition text-sm border border-red-200">
+                    Effacer les statistiques
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50 flex flex-col gap-2 w-full max-w-sm px-4 pointer-events-none"></div>
+
+    <script>
+        /**
+         * Données de base des animaux
+         */
+        const ANIMAL_DATA = {
+            zebre: { id: 'zebre', name: 'Lou', colorName: 'zebre', hex: '#3b82f6', emoji: '🦓' },
+            elephant: { id: 'elephant', name: 'Tod', colorName: 'elephant', hex: '#6b7280', emoji: '🐘' },
+            gazelle: { id: 'gazelle', name: 'Zoé', colorName: 'gazelle', hex: '#22c55e', emoji: '🦌' },
+            lion: { id: 'lion', name: 'Georges', colorName: 'lion', hex: '#f97316', emoji: '🦁' }
+        };
+
+        const GOAL_SCORE = 25;
+        const STORAGE_STATE_KEY = 'papattes_game_state';
+        const STORAGE_STATS_KEY = 'papattes_stats';
+
+        /**
+         * Etat de la partie
+         */
+        let state = {
+            players: [], // { id, type, playerName, score }
+            currentRound: 1
+        };
+
+        // --- DOM Elements ---
+        const views = {
+            setup: document.getElementById('setup-view'),
+            game: document.getElementById('game-view')
+        };
+        const setupForm = document.getElementById('setup-form');
+        const checkboxes = document.querySelectorAll('input[name="animal"]');
+        const btnReset = document.getElementById('btn-reset');
+        const btnSubmitRound = document.getElementById('btn-submit-round');
+        const btnResumeGame = document.getElementById('btn-resume-game');
+        
+        const riverSelects = [
+            document.getElementById('river-1'),
+            document.getElementById('river-2'),
+            document.getElementById('river-3')
+        ];
+        const distanceSelect = document.getElementById('distance-bonus');
+
+        // --- Initialization ---
+        function init() {
+            // Checkbox listeners pour activer/désactiver les champs prénoms
+            checkboxes.forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    const input1 = document.getElementById(`name-${e.target.value}-1`);
+                    const input2 = document.getElementById(`name-${e.target.value}-2`);
+                    input1.disabled = !e.target.checked;
+                    input2.disabled = !e.target.checked;
+                    if(e.target.checked) input1.focus();
+                });
+            });
+
+            // Formulaire de Setup
+            setupForm.addEventListener('submit', handleSetupSubmit);
+
+            // Bouton Reset Header
+            btnReset.addEventListener('click', resetGameToSetup);
+
+            // Selecteurs Rivière (Logique d'exclusion mutuelle)
+            riverSelects.forEach(select => {
+                select.addEventListener('change', updateSelectOptions);
+            });
+
+            // Bouton de validation de manche
+            btnSubmitRound.addEventListener('click', calculateAndSubmitRound);
+            
+            // Rejouer
+            document.getElementById('btn-new-game').addEventListener('click', resetGameToSetup);
+
+            // Reprendre partie
+            btnResumeGame.addEventListener('click', resumeSavedGame);
+
+            // Modal Stats
+            document.getElementById('btn-show-stats').addEventListener('click', openStatsModal);
+            document.getElementById('btn-close-stats').addEventListener('click', closeStatsModal);
+            document.getElementById('btn-reset-stats').addEventListener('click', clearStats);
+
+            // Vérifier sauvegarde existante
+            checkSavedGame();
+        }
+
+        // --- Storage & Stats Logic ---
+        function checkSavedGame() {
+            const savedState = localStorage.getItem(STORAGE_STATE_KEY);
+            if (savedState) {
+                btnResumeGame.classList.remove('hidden');
+            } else {
+                btnResumeGame.classList.add('hidden');
+            }
+        }
+
+        function resumeSavedGame() {
+            try {
+                const savedState = JSON.parse(localStorage.getItem(STORAGE_STATE_KEY));
+                if (savedState && savedState.players && savedState.players.length >= 2) {
+                    state = savedState;
+                    startGame(false);
+                    showToast("Partie restaurée avec succès.", "success");
+                } else {
+                    throw new Error("Invalid state");
+                }
+            } catch (e) {
+                localStorage.removeItem(STORAGE_STATE_KEY);
+                checkSavedGame();
+                showToast("Impossible de restaurer la partie.", "error");
+            }
+        }
+
+        function saveGameState() {
+            localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state));
+        }
+
+        function updateStatistics(winners) {
+            let stats = JSON.parse(localStorage.getItem(STORAGE_STATS_KEY)) || { gamesPlayed: 0, animals: {} };
+            
+            // Init animals if empty
+            Object.keys(ANIMAL_DATA).forEach(id => {
+                if(!stats.animals[id]) stats.animals[id] = { wins: 0, games: 0, totalPoints: 0 };
+            });
+
+            stats.gamesPlayed++;
+
+            // Mettre à jour participations et points
+            state.players.forEach(p => {
+                stats.animals[p.id].games++;
+                stats.animals[p.id].totalPoints += p.score;
+            });
+
+            // Mettre à jour victoires
+            winners.forEach(w => {
+                stats.animals[w.id].wins++;
+            });
+
+            localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(stats));
+        }
+
+        function openStatsModal() {
+            const modal = document.getElementById('stats-modal');
+            const content = document.getElementById('stats-content');
+            let stats = JSON.parse(localStorage.getItem(STORAGE_STATS_KEY));
+            
+            if (!stats || stats.gamesPlayed === 0) {
+                content.innerHTML = `<p class="text-center text-gray-500 py-6">Aucune partie terminée pour le moment.</p>`;
+            } else {
+                let html = `<div class="bg-blue-50 text-blue-800 p-3 rounded-xl mb-4 text-center font-bold">Total des parties : ${stats.gamesPlayed}</div>`;
+                
+                // Trier par nombre de victoires
+                const sortedAnimals = Object.keys(stats.animals)
+                    .map(id => ({ id, ...stats.animals[id] }))
+                    .sort((a, b) => b.wins - a.wins);
+
+                sortedAnimals.forEach(a => {
+                    const data = ANIMAL_DATA[a.id];
+                    if (a.games > 0) {
+                        const winRate = Math.round((a.wins / a.games) * 100);
+                        const avgPoints = (a.totalPoints / a.games).toFixed(1);
+                        html += `
+                            <div class="border border-gray-100 rounded-xl p-3 flex items-center justify-between shadow-sm hover:bg-gray-50 transition">
+                                <div class="flex items-center gap-3">
+                                    <div class="text-3xl">${data.emoji}</div>
+                                    <div>
+                                        <div class="font-bold text-gray-800" style="color: ${data.hex}">${data.name}</div>
+                                        <div class="text-xs text-gray-500">${a.games} partie(s) jouée(s)</div>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="font-black text-lg text-gray-800">${a.wins} <span class="text-sm font-normal text-gray-400">vict.</span></div>
+                                    <div class="text-xs font-medium text-gray-500" title="Taux de victoire et Moyenne de points">🏆 ${winRate}% | 🎯 ${avgPoints} pts/m.</div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                });
+                content.innerHTML = html;
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('active');
+            requestAnimationFrame(() => {
+                modal.classList.add('opacity-100');
+                document.getElementById('stats-card').classList.add('scale-100');
+            });
+        }
+
+        function closeStatsModal() {
+            const modal = document.getElementById('stats-modal');
+            modal.classList.remove('opacity-100');
+            document.getElementById('stats-card').classList.remove('scale-100');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('active');
+            }, 300);
+        }
+
+        function clearStats() {
+            if(confirm("Êtes-vous sûr de vouloir effacer toutes les statistiques ? Cette action est irréversible.")) {
+                localStorage.removeItem(STORAGE_STATS_KEY);
+                closeStatsModal();
+                showToast("Statistiques effacées.", "success");
+            }
+        }
+
+        // --- Navigation ---
+        function showView(viewName) {
+            Object.values(views).forEach(v => v.classList.remove('active'));
+            views[viewName].classList.add('active');
+            
+            if (viewName === 'game') {
+                btnReset.classList.remove('hidden');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+                btnReset.classList.add('hidden');
+            }
+        }
+
+        function resetGameToSetup() {
+            if(state.players.length > 0 && !document.getElementById('victory-modal').classList.contains('active')) {
+                if(!confirm("Êtes-vous sûr de vouloir quitter la partie en cours ? La progression sera perdue.")) return;
+            }
+            localStorage.removeItem(STORAGE_STATE_KEY); // Supprimer la sauvegarde en cours
+            state.players = [];
+            state.currentRound = 1;
+            checkSavedGame();
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('opacity-100', 'active');
+            document.getElementById('victory-card').classList.remove('scale-100');
+            showView('setup');
+        }
+
+        // --- Setup Logic ---
+        function handleSetupSubmit(e) {
+            e.preventDefault();
+            
+            const selectedAnimals = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+            
+            if (selectedAnimals.length < 2) {
+                showToast("Veuillez sélectionner au moins 2 équipes.", "error");
+                return;
+            }
+
+            state.players = selectedAnimals.map(animalId => {
+                const name1 = document.getElementById(`name-${animalId}-1`).value.trim();
+                const name2 = document.getElementById(`name-${animalId}-2`).value.trim();
+                const animalDef = ANIMAL_DATA[animalId];
+                
+                // Combiner les noms si 2 joueurs, ou fallback sur le nom de l'animal
+                let finalName = animalDef.name; 
+                if (name1 && name2) finalName = `${name1} & ${name2}`;
+                else if (name1) finalName = name1;
+                else if (name2) finalName = name2;
+
+                return {
+                    id: animalId,
+                    type: animalId,
+                    playerName: finalName,
+                    color: animalDef.colorName,
+                    hex: animalDef.hex,
+                    emoji: animalDef.emoji,
+                    score: 0
+                };
+            });
+
+            startGame(true);
+        }
+
+        // --- Game Logic ---
+        function startGame(isNewGame = true) {
+            if (isNewGame) {
+                state.currentRound = 1;
+                saveGameState(); // Sauvegarder dès le début
+                checkSavedGame();
+            }
+            
+            // Gérer l'affichage de la 3ème place (cachée si 2 joueurs)
+            const river3Container = document.getElementById('river-3-container');
+            if (state.players.length === 2) {
+                river3Container.style.display = 'none';
+            } else {
+                river3Container.style.display = 'flex';
+            }
+
+            renderScoreboard();
+            buildRoundForm();
+            showView('game');
+            if(isNewGame) showToast("La partie commence ! Que le meilleur gagne.", "success");
+        }
+
+        function renderScoreboard() {
+            const container = document.getElementById('scoreboard');
+            container.innerHTML = '';
+
+            // Trier par score décroissant pour l'affichage
+            const sortedPlayers = [...state.players].sort((a, b) => b.score - a.score);
+
+            sortedPlayers.forEach(p => {
+                const percentage = Math.min((p.score / GOAL_SCORE) * 100, 100);
+                const isWinner = p.score >= GOAL_SCORE;
+
+                container.innerHTML += `
+                    <div class="relative pt-1">
+                        <div class="flex mb-1 items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xl">${p.emoji}</span>
+                                <span class="text-sm font-bold text-gray-700">${p.playerName}</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-sm font-bold inline-block text-${p.color}">${p.score} pts</span>
+                            </div>
+                        </div>
+                        <div class="overflow-hidden h-2 mb-2 text-xs flex rounded-full bg-gray-100">
+                            <div style="width:${percentage}%; background-color:${p.hex};" class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center transition-all duration-500 ${isWinner ? 'animate-pulse' : ''}"></div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function buildRoundForm() {
+            document.getElementById('round-title').textContent = `Manche ${state.currentRound}`;
+            
+            // 1. Inputs Papattes
+            const pawsContainer = document.getElementById('paw-inputs-container');
+            pawsContainer.innerHTML = '';
+            
+            state.players.forEach(p => {
+                let buttonsHTML = '';
+                for(let i = 0; i <= 4; i++) {
+                    const isDefault = i === 0;
+                    buttonsHTML += `
+                        <div class="flex-1 flex justify-center">
+                            <input type="radio" id="paw-${p.id}-${i}" name="paw-${p.id}" value="${i}" class="hidden paw-radio" ${isDefault ? 'checked' : ''} onchange="handlePapatteChange('${p.id}', ${i})">
+                            <label for="paw-${p.id}-${i}" class="paw-label w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center border-2 rounded-full cursor-pointer text-gray-500 font-black bg-white hover:bg-gray-50 text-lg sm:text-xl" style="--active-color: ${p.hex}">
+                                ${i}
+                            </label>
+                        </div>
+                    `;
+                }
+
+                pawsContainer.innerHTML += `
+                    <div class="flex flex-col gap-3 p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl shadow-inner">
+                        <div class="flex items-center justify-center gap-2">
+                            <span class="text-2xl">${p.emoji}</span>
+                            <span class="font-black text-lg text-gray-800" style="color: ${p.hex}">${p.playerName}</span>
+                        </div>
+                        <div class="flex gap-2 justify-between">
+                            ${buttonsHTML}
+                        </div>
+                    </div>
+                `;
+            });
+
+            // 2 & 3. Selects (Rivière et Distance)
+            populateSelects();
+            resetSelects();
+            updateSelectOptions(); // Initialiser les états désactivés
+        }
+
+        function populateSelects() {
+            const selects = [...riverSelects, distanceSelect];
+            
+            selects.forEach(select => {
+                // Garder la première option (Aucun)
+                const defaultOption = select.options[0];
+                select.innerHTML = '';
+                select.appendChild(defaultOption);
+
+                state.players.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = `${p.emoji} ${p.playerName}`;
+                    select.appendChild(opt);
+                });
+            });
+        }
+
+        function resetSelects() {
+            [...riverSelects, distanceSelect].forEach(select => {
+                select.value = "";
+            });
+        }
+
+        // Appelée quand le nombre de papattes d'un joueur change
+        window.handlePapatteChange = function(playerId, count) {
+            // Si 0 papatte, ce joueur ne peut pas être à la rivière ni avoir le bonus distance
+            if (count === 0) {
+                [...riverSelects, distanceSelect].forEach(select => {
+                    if (select.value === playerId) {
+                        select.value = ""; // Réinitialiser si sélectionné
+                        showToast(`${ANIMAL_DATA[playerId].name} a 0 papatte et a été retiré(e) des bonus.`, "warning");
+                    }
+                });
+            }
+            updateSelectOptions();
+        };
+
+        // Gère les exclusions (un joueur ne peut pas être 1er ET 2ème, ou n'avoir aucune patte et être classé)
+        function updateSelectOptions() {
+            // 1. Récupérer les ID sélectionnés à la rivière
+            const selectedRivers = riverSelects.map(s => s.value).filter(val => val !== "");
+
+            // 2. Parcourir tous les selects pour ajuster les <option>
+            [...riverSelects, distanceSelect].forEach(select => {
+                Array.from(select.options).forEach(option => {
+                    if (option.value === "") return; // Ignorer l'option "Aucun"
+
+                    const playerId = option.value;
+                    let shouldDisable = false;
+
+                    // A. Vérifier si le joueur a 0 papattes
+                    const pawInput = document.querySelector(`input[name="paw-${playerId}"]:checked`);
+                    const pawCount = pawInput ? parseInt(pawInput.value) : 0;
+                    if (pawCount === 0) {
+                        shouldDisable = true;
+                    } 
+                    // B. Vérifier l'exclusion mutuelle POUR LA RIVIERE SEULEMENT
+                    else if (select.classList.contains('river-select')) {
+                        // Si l'ID est sélectionné dans un AUTRE select de rivière, le désactiver ici
+                        if (selectedRivers.includes(playerId) && select.value !== playerId) {
+                            shouldDisable = true;
+                        }
+                    }
+
+                    option.disabled = shouldDisable;
+                    if (shouldDisable) {
+                        option.textContent = `${ANIMAL_DATA[playerId].emoji} ${state.players.find(p=>p.id===playerId).playerName} (Non éligible)`;
+                    } else {
+                        option.textContent = `${ANIMAL_DATA[playerId].emoji} ${state.players.find(p=>p.id===playerId).playerName}`;
+                    }
+                });
+            });
+        }
+
+        function calculateAndSubmitRound() {
+            // 1. Collecter les données de la manche
+            const roundScores = {}; // { playerId: pointsGagnes }
+            state.players.forEach(p => roundScores[p.id] = 0);
+
+            // A. Papattes (1 pt/papatte)
+            state.players.forEach(p => {
+                const pawCount = parseInt(document.querySelector(`input[name="paw-${p.id}"]:checked`).value);
+                roundScores[p.id] += pawCount;
+            });
+
+            // B. Rivière (3, 2, 1)
+            const r1 = document.getElementById('river-1').value;
+            const r2 = document.getElementById('river-2').value;
+            const r3 = document.getElementById('river-3').value;
+            
+            if (r1) roundScores[r1] += 3;
+            if (r2) roundScores[r2] += 2;
+            if (r3 && state.players.length > 2) roundScores[r3] += 1;
+
+            // C. Distance (2 pts)
+            const dist = document.getElementById('distance-bonus').value;
+            if (dist) roundScores[dist] += 2;
+
+            // 2. Mettre à jour les scores globaux
+            let roundRecap = [];
+            state.players.forEach(p => {
+                const points = roundScores[p.id];
+                p.score += points;
+                if(points > 0) roundRecap.push(`${p.playerName}: +${points}`);
+            });
+
+            // Sauvegarder l'état
+            state.currentRound++;
+            saveGameState();
+
+            // Feedback visuel de la manche
+            if(roundRecap.length > 0) {
+                showToast("Points ajoutés : " + roundRecap.join(' | '), "success");
+            } else {
+                showToast("Aucun point marqué cette manche.", "warning");
+            }
+
+            // 3. Mettre à jour l'UI
+            renderScoreboard();
+
+            // 4. Vérifier la condition de victoire
+            checkVictory();
+        }
+
+        function checkVictory() {
+            // Joueurs ayant atteint ou dépassé 25
+            const overGoal = state.players.filter(p => p.score >= GOAL_SCORE);
+            
+            if (overGoal.length > 0) {
+                // Fin de la partie !
+                // Trier pour voir s'il y a égalité parfaite
+                overGoal.sort((a, b) => b.score - a.score);
+                const maxScore = overGoal[0].score;
+                const winners = overGoal.filter(p => p.score === maxScore);
+
+                const modal = document.getElementById('victory-modal');
+                const title = document.getElementById('victory-title');
+                const content = document.getElementById('victory-content');
+
+                if (winners.length === 1) {
+                    // Un seul gagnant
+                    const winner = winners[0];
+                    title.textContent = `Victoire de ${winner.playerName} !`;
+                    content.innerHTML = `
+                        <p class="text-lg">Félicitations, avec <strong>${winner.score} points</strong>, ${winner.playerName} domine la savane !</p>
+                    `;
+                } else {
+                    // Egalité
+                    const winnerNames = winners.map(w => w.playerName).join(' et ');
+                    title.textContent = "Égalité !";
+                    title.classList.add('text-orange-600');
+                    content.innerHTML = `
+                        <p><strong>${winnerNames}</strong> sont à égalité avec <strong>${maxScore} points</strong> !</p>
+                        <p class="mt-4 bg-orange-50 p-3 rounded text-sm text-orange-800 border border-orange-200">
+                            <strong>Règle de départage :</strong> Placez-vous côte à côte et lancez une papatte en même temps. L'animal le plus proche de la rivière (sans mordre) remporte la partie !
+                        </p>
+                    `;
+                }
+
+                // Statistiques et nettoyage
+                updateStatistics(winners);
+                localStorage.removeItem(STORAGE_STATE_KEY);
+                checkSavedGame();
+
+                // Afficher modal
+                modal.classList.remove('hidden');
+                modal.classList.add('active'); // Flag interne
+                // Animation frame pour laisser display:block s'appliquer
+                requestAnimationFrame(() => {
+                    modal.classList.add('opacity-100');
+                    document.getElementById('victory-card').classList.add('scale-100');
+                });
+
+            } else {
+                // Partie continue
+                // Réinitialiser le formulaire
+                buildRoundForm();
+                // Scroll up gently
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        // --- Utils : Toasts ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let bgClass = 'bg-gray-800 text-white';
+            if (type === 'error') bgClass = 'bg-red-600 text-white';
+            if (type === 'success') bgClass = 'bg-green-600 text-white';
+            if (type === 'warning') bgClass = 'bg-amber-500 text-white';
+
+            toast.className = `px-4 py-3 rounded-xl shadow-lg font-medium text-sm flex items-center justify-center text-center toast-enter pointer-events-auto ${bgClass}`;
+            toast.textContent = message;
+
+            container.appendChild(toast);
+
+            // Retirer après 3s
+            setTimeout(() => {
+                toast.classList.replace('toast-enter', 'toast-exit');
+                toast.addEventListener('animationend', () => toast.remove());
+            }, 3000);
+        }
+
+        // Démarrage
+        document.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
